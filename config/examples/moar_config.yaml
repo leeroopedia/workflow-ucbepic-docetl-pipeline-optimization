@@ -1,0 +1,39 @@
+# Example: MOAR optimizer configuration
+#
+# Add this optimizer_config section to your pipeline YAML to enable
+# MOAR (MCTS-based) optimization. This example shows all available
+# parameters with their default values.
+#
+# Usage:
+#   docetl build pipeline_with_moar.yaml --optimizer moar
+#   # Or via this workflow:
+#   python scripts/optimize_moar.py --config pipeline.yaml \
+#       --eval-file examples/evaluation_functions/sentiment_eval.py \
+#       --metric-key accuracy
+
+optimizer_config:
+  # Required: Directory to save optimization results
+  save_dir: output/moar_results
+
+  # Required: LLM models the optimizer can try for pipeline operations
+  # More models = larger search space = potentially better results
+  available_models:
+    - gpt-4o-mini
+    - gpt-4o
+
+  # Required: Path to Python file with @register_eval function
+  evaluation_file: examples/evaluation_functions/sentiment_eval.py
+
+  # Required: Which key from the eval function's return dict to optimize
+  metric_key: accuracy
+
+  # Required: Number of MCTS iterations (more = better but costlier)
+  max_iterations: 20
+
+  # Required: LLM model for the reasoning agent that generates rewrites
+  model: gpt-4o
+
+  # Optional: UCB exploration constant (default: 1.414)
+  # Higher values favor exploration of untried branches
+  # Lower values favor exploitation of promising branches
+  exploration_weight: 1.414

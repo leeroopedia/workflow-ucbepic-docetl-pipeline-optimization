@@ -1,0 +1,66 @@
+# Example: Sentiment analysis pipeline for product reviews
+#
+# This pipeline extracts sentiment and key themes from product reviews.
+# Operations marked with `optimize: true` will be optimized by V1.
+# For MOAR, add the optimizer_config section (see moar_config.yaml).
+
+datasets:
+  reviews:
+    type: json
+    path: data/reviews.json
+
+default_model: gpt-4o-mini
+
+operations:
+  - name: classify_sentiment
+    type: map
+    optimize: true
+    prompt: |
+      Analyze the following product review and classify its sentiment.
+
+      Review: {{ input.review_text }}
+
+      Provide:
+      1. Overall sentiment (positive, negative, neutral, mixed)
+      2. Confidence score (0.0 to 1.0)
+      3. Key themes mentioned (list of strings)
+    output:
+      schema:
+        sentiment: string
+        confidence: float
+        themes: "list[string]"
+    model: gpt-4o-mini
+
+  - name: aggregate_by_product
+    type: reduce
+    optimize: true
+    reduce_key: product_id
+    prompt: |
+      Summarize the sentiment analysis for this product based on all reviews:
+
+      Reviews:
+      {% for review in inputs %}
+      - Sentiment: {{ review.sentiment }} (confidence: {{ review.confidence }})
+        Themes: {{ review.themes | join(', ') }}
+      {% endfor %}
+
+      Provide an overall sentiment summary and the top recurring themes.
+    output:
+      schema:
+        overall_sentiment: string
+        avg_confidence: float
+        top_themes: "list[string]"
+        review_count: int
+    model: gpt-4o-mini
+
+pipeline:
+  steps:
+    - name: analyze
+      input: reviews
+      operations:
+        - classify_sentiment
+        - aggregate_by_product
+
+  output:
+    type: file
+    path: output/sentiment_results.json

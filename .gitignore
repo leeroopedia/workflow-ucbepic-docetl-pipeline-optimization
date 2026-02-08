@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment variables
+.env
+.env.local
+
+# Optimization outputs
+output/
+optimized_pipelines/
+checkpoints/
+*.cache
+
+# Logs
+*.log
+logs/
+
+# Data files (keep examples)
+data/
+!examples/
+
+# Matplotlib
+*.png
+!docs/*.png
+
+# Jupyter
+.ipynb_checkpoints/

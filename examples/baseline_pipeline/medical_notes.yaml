@@ -1,0 +1,105 @@
+# Example: Medical notes entity extraction pipeline
+#
+# Extracts diagnoses, medications, and procedures from clinical notes.
+# This is a good candidate for MOAR optimization because:
+# - Long documents may benefit from chunking directives
+# - Entity extraction benefits from gleaning and chaining
+# - Model swapping can reduce cost without losing accuracy
+
+datasets:
+  notes:
+    type: json
+    path: data/medical_notes.json
+
+default_model: gpt-4o
+
+operations:
+  - name: extract_entities
+    type: map
+    optimize: true
+    prompt: |
+      Extract all medical entities from the following clinical note.
+
+      Clinical Note:
+      {{ input.note_text }}
+
+      Extract:
+      1. All diagnoses (ICD-10 codes if possible)
+      2. All medications with dosages
+      3. All procedures performed
+      4. Patient demographics mentioned
+    output:
+      schema:
+        diagnoses: "list[string]"
+        medications: "list[string]"
+        procedures: "list[string]"
+        demographics: string
+    model: gpt-4o
+
+  - name: deduplicate_entities
+    type: resolve
+    optimize: true
+    blocking_keys:
+      - diagnoses
+    comparison_prompt: |
+      Are these two medical entity records referring to the same patient visit?
+
+      Record A: {{ input1.diagnoses }}, {{ input1.medications }}
+      Record B: {{ input2.diagnoses }}, {{ input2.medications }}
+
+      Respond with true if they are the same visit, false otherwise.
+    resolution_prompt: |
+      Merge these duplicate medical entity records into one comprehensive record.
+
+      Records:
+      {% for record in inputs %}
+      - Diagnoses: {{ record.diagnoses }}
+        Medications: {{ record.medications }}
+        Procedures: {{ record.procedures }}
+      {% endfor %}
+    output:
+      schema:
+        diagnoses: "list[string]"
+        medications: "list[string]"
+        procedures: "list[string]"
+        demographics: string
+    model: gpt-4o
+
+  - name: summarize_by_patient
+    type: reduce
+    optimize: true
+    reduce_key: patient_id
+    prompt: |
+      Create a comprehensive medical summary for this patient based on
+      all their clinical notes:
+
+      {% for note in inputs %}
+      Visit {{ loop.index }}:
+        Diagnoses: {{ note.diagnoses | join(', ') }}
+        Medications: {{ note.medications | join(', ') }}
+        Procedures: {{ note.procedures | join(', ') }}
+      {% endfor %}
+
+      Provide a structured summary with active conditions, current
+      medications, and procedure history.
+    output:
+      schema:
+        active_conditions: "list[string]"
+        current_medications: "list[string]"
+        procedure_history: "list[string]"
+        summary: string
+    model: gpt-4o
+
+pipeline:
+  steps:
+    - name: process_notes
+      input: notes
+      operations:
+        - extract_entities
+        - deduplicate_entities
+        - summarize_by_patient
+
+  output:
+    type: file
+    path: output/patient_summaries.json
+    intermediate_dir: output/intermediates
